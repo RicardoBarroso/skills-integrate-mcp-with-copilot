@@ -22,10 +22,13 @@ current_dir = Path(__file__).parent
 app.mount("/static", StaticFiles(directory=os.path.join(Path(__file__).parent,
           "static")), name="static")
 
-# Teacher credentials are read from a dedicated JSON file.
-teachers_file = Path(__file__).parent / "teachers.json"
-with teachers_file.open("r", encoding="utf-8") as file:
-    teacher_credentials = json.load(file)["teachers"]
+# Teacher credentials are supplied separately from the source code.
+teachers_file = Path(os.environ.get("TEACHERS_FILE", Path(__file__).parent / "teachers.json"))
+if teachers_file.exists():
+    with teachers_file.open("r", encoding="utf-8") as file:
+        teacher_credentials = json.load(file)["teachers"]
+else:
+    teacher_credentials = []
 
 teacher_sessions = {}
 
