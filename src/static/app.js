@@ -108,35 +108,44 @@ document.addEventListener("DOMContentLoaded", () => {
         const spotsLeft =
           details.max_participants - details.participants.length;
 
-        // Create participants HTML with delete icons instead of bullet points
-        const participantsHTML =
-          details.participants.length > 0
-            ? `<div class="participants-section">
-              <h5>Participants:</h5>
-              <ul class="participants-list">
-                ${details.participants
-                  .map(
-                    (email) =>
-                      `<li><span class="participant-email">${email}</span>${
-                        teacherToken
-                          ? `<button class="delete-btn" data-activity="${name}" data-email="${email}">❌</button>`
-                          : ""
-                      }</li>`
-                  )
-                  .join("")}
-              </ul>
-            </div>`
-            : `<p><em>No participants yet</em></p>`;
-
         activityCard.innerHTML = `
           <h4>${name}</h4>
           <p>${details.description}</p>
           <p><strong>Schedule:</strong> ${details.schedule}</p>
           <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
-          <div class="participants-container">
-            ${participantsHTML}
-          </div>
+          <div class="participants-container"></div>
         `;
+
+        const participantsContainer = activityCard.querySelector(".participants-container");
+        if (details.participants.length > 0) {
+          const section = document.createElement("div");
+          section.className = "participants-section";
+          const heading = document.createElement("h5");
+          heading.textContent = "Participants:";
+          const list = document.createElement("ul");
+          list.className = "participants-list";
+          details.participants.forEach((email) => {
+            const row = document.createElement("li");
+            const label = document.createElement("span");
+            label.className = "participant-email";
+            label.textContent = email;
+            row.appendChild(label);
+            if (teacherToken) {
+              const button = document.createElement("button");
+              button.className = "delete-btn";
+              button.setAttribute("data-activity", name);
+              button.setAttribute("data-email", email);
+              button.textContent = "❌";
+              row.appendChild(button);
+            }
+            list.appendChild(row);
+          });
+          section.appendChild(heading);
+          section.appendChild(list);
+          participantsContainer.appendChild(section);
+        } else {
+          participantsContainer.innerHTML = "<p><em>No participants yet</em></p>";
+        }
 
         activitiesList.appendChild(activityCard);
 

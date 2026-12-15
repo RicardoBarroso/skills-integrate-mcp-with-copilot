@@ -12,6 +12,7 @@ from pydantic import BaseModel
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 
 app = FastAPI(title="Mergington High School API",
@@ -43,6 +44,16 @@ def require_teacher(
     username: str | None = None,
     password: str | None = None,
 ):
+    """Return the teacher username for a token or optional username/password credentials.
+
+    Args:
+        x_teacher_token: Optional teacher session token.
+        username: Optional teacher username.
+        password: Optional teacher password.
+
+    Returns:
+        The authenticated teacher's username.
+    """
     if x_teacher_token:
         if x_teacher_token in teacher_sessions:
             return teacher_sessions[x_teacher_token]
@@ -135,6 +146,14 @@ def get_activities():
 
 @app.post("/login")
 def login(request: LoginRequest):
+    """Authenticate a teacher.
+
+    Args:
+        request: Teacher username and password.
+
+    Returns:
+        A dictionary containing the teacher username and new session token.
+    """
     teacher = next(
         (
             account
@@ -154,6 +173,14 @@ def login(request: LoginRequest):
 
 @app.post("/logout")
 def logout(x_teacher_token: str | None = Header(default=None)):
+    """End a teacher session if a token is supplied.
+
+    Args:
+        x_teacher_token: Optional teacher session token.
+
+    Returns:
+        A dictionary containing a logout confirmation message.
+    """
     if x_teacher_token:
         teacher_sessions.pop(x_teacher_token, None)
     return {"message": "Logged out"}
@@ -171,6 +198,16 @@ def signup_for_activity(
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
+
+    local, separator, domain = email.partition("@")
+    if (
+        len(email) > 254
+        or len(local) > 64
+        or not separator
+        or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*", local)
+        or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*", domain)
+    ):
+        raise HTTPException(status_code=422, detail="Invalid email address")
 
     # Get the specific activity
     activity = activities[activity_name]

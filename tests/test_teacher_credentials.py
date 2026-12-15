@@ -54,6 +54,33 @@ class TeacherCredentialsTests(unittest.TestCase):
             app.unregister_from_activity("Chess Club", email, session["token"])
             self.assertNotIn(email, app.activities["Chess Club"]["participants"])
 
+    def test_signup_validates_email_and_preserves_legacy_removal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = load_app(Path(directory) / "missing.json")
+            app.teacher_sessions["session"] = "teacher"
+            participants = app.activities["Chess Club"]["participants"]
+            invalid_emails = [
+                "", "not-an-email", 'x" onmouseover="alert(1)@example.com',
+                "a..b@example.com", "student@-example.com", "student@example.com\n",
+                "a" * 65 + "@example.com", "student@" + "a" * 64 + ".com",
+                "student@example.com" + "a" * 254,
+            ]
+            for email in invalid_emails:
+                with self.subTest(email=email):
+                    with self.assertRaises(HTTPException) as error:
+                        app.signup_for_activity("Chess Club", email, "session")
+                    self.assertEqual(error.exception.status_code, 422)
+                    self.assertNotIn(email, participants)
+
+            email = "student.name+club@example-school.edu"
+            app.signup_for_activity("Chess Club", email, "session")
+            self.assertIn(email, participants)
+
+            legacy_email = 'x" onmouseover="alert(1)@example.com'
+            participants.append(legacy_email)
+            app.unregister_from_activity("Chess Club", legacy_email, "session")
+            self.assertNotIn(legacy_email, participants)
+
 
 if __name__ == "__main__":
     unittest.main()
