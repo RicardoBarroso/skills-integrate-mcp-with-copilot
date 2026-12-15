@@ -15,13 +15,26 @@ A super simple FastAPI application that allows students to view and sign up for 
    pip install fastapi uvicorn
    ```
 
-2. Run the application:
+2. To enable teacher access, create a private `src/teachers.json` file with
+   assigned, unique passwords. The file is ignored by Git and must not be
+   committed. Its format is:
+
+   ```json
+   {"teachers": [{"username": "<teacher username>", "password": "<assigned password>"}]}
+   ```
+
+   Alternatively, set `TEACHERS_FILE` to the path of a credentials file stored
+   outside the repository. Restrict access to this file: passwords are stored
+   in plaintext. If the file is absent, teacher login is disabled. Restart the
+   application after changing credentials.
+
+3. Run the application:
 
    ```
    python app.py
    ```
 
-3. Open your browser and go to:
+4. Open your browser and go to:
    - API documentation: http://localhost:8000/docs
    - Alternative documentation: http://localhost:8000/redoc
 
@@ -30,7 +43,14 @@ A super simple FastAPI application that allows students to view and sign up for 
 | Method | Endpoint                                                          | Description                                                         |
 | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
 | GET    | `/activities`                                                     | Get all activities with their details and current participant count |
-| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up for an activity                                             |
+| POST   | `/login`                                                          | Log in with a JSON body containing `username` and `password`; returns a `token` |
+| POST   | `/logout`                                                         | Invalidate the session supplied in the `X-Teacher-Token` header      |
+| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up a student for an activity (teacher token required)          |
+| DELETE | `/activities/{activity_name}/unregister?email=student@mergington.edu` | Unregister a student from an activity (teacher token required)   |
+
+Include the token returned by `/login` in the `X-Teacher-Token` header for
+both signup and unregister requests. Send the same header to `/logout` to
+invalidate the session.
 
 ## Data Model
 

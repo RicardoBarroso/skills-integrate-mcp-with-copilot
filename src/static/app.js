@@ -3,6 +3,91 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const signupContainer = document.getElementById("signup-container");
+  const userMenuButton = document.getElementById("user-menu-button");
+  const teacherStatus = document.getElementById("teacher-status");
+  const loginModal = document.getElementById("login-modal");
+  const loginForm = document.getElementById("login-form");
+  const loginCancel = document.getElementById("login-cancel");
+  const loginMessage = document.getElementById("login-message");
+  let teacherToken = null;
+  let teacherUsername = null;
+
+  function setTeacherSession(token, username) {
+    teacherToken = token;
+    teacherUsername = username;
+    teacherStatus.textContent = username;
+    userMenuButton.setAttribute("aria-label", "Teacher logout");
+    signupContainer.classList.remove("hidden");
+    fetchActivities();
+  }
+
+  function clearTeacherSession() {
+    teacherToken = null;
+    teacherUsername = null;
+    teacherStatus.textContent = "Login";
+    userMenuButton.setAttribute("aria-label", "Teacher login");
+    signupContainer.classList.add("hidden");
+    fetchActivities();
+  }
+
+  function closeLoginModal() {
+    loginModal.classList.add("hidden");
+    loginMessage.classList.add("hidden");
+  }
+
+  userMenuButton.addEventListener("click", () => {
+    if (teacherUsername) {
+      fetch("/logout", {
+        method: "POST",
+        headers: { "X-Teacher-Token": teacherToken },
+      }).finally(clearTeacherSession);
+      return;
+    }
+
+    loginModal.classList.remove("hidden");
+    document.getElementById("username").focus();
+  });
+
+  loginCancel.addEventListener("click", closeLoginModal);
+
+  loginModal.addEventListener("click", (event) => {
+    if (event.target === loginModal) {
+      closeLoginModal();
+    }
+  });
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    try {
+      const response = await fetch("/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        loginMessage.textContent = result.detail || "Login failed";
+        loginMessage.className = "error";
+        loginMessage.classList.remove("hidden");
+        return;
+      }
+
+      loginForm.reset();
+      closeLoginModal();
+      setTeacherSession(result.token, result.username);
+    } catch (error) {
+      loginMessage.textContent = "Unable to contact the server";
+      loginMessage.className = "error";
+      loginMessage.classList.remove("hidden");
+      console.error("Error logging in:", error);
+    }
+  });
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -12,6 +97,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Clear loading message
       activitiesList.innerHTML = "";
+      activitySelect.innerHTML =
+        '<option value="">-- Select an activity --</option>';
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -21,31 +108,44 @@ document.addEventListener("DOMContentLoaded", () => {
         const spotsLeft =
           details.max_participants - details.participants.length;
 
-        // Create participants HTML with delete icons instead of bullet points
-        const participantsHTML =
-          details.participants.length > 0
-            ? `<div class="participants-section">
-              <h5>Participants:</h5>
-              <ul class="participants-list">
-                ${details.participants
-                  .map(
-                    (email) =>
-                      `<li><span class="participant-email">${email}</span><button class="delete-btn" data-activity="${name}" data-email="${email}">❌</button></li>`
-                  )
-                  .join("")}
-              </ul>
-            </div>`
-            : `<p><em>No participants yet</em></p>`;
-
         activityCard.innerHTML = `
           <h4>${name}</h4>
           <p>${details.description}</p>
           <p><strong>Schedule:</strong> ${details.schedule}</p>
           <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
-          <div class="participants-container">
-            ${participantsHTML}
-          </div>
+          <div class="participants-container"></div>
         `;
+
+        const participantsContainer = activityCard.querySelector(".participants-container");
+        if (details.participants.length > 0) {
+          const section = document.createElement("div");
+          section.className = "participants-section";
+          const heading = document.createElement("h5");
+          heading.textContent = "Participants:";
+          const list = document.createElement("ul");
+          list.className = "participants-list";
+          details.participants.forEach((email) => {
+            const row = document.createElement("li");
+            const label = document.createElement("span");
+            label.className = "participant-email";
+            label.textContent = email;
+            row.appendChild(label);
+            if (teacherToken) {
+              const button = document.createElement("button");
+              button.className = "delete-btn";
+              button.setAttribute("data-activity", name);
+              button.setAttribute("data-email", email);
+              button.textContent = "❌";
+              row.appendChild(button);
+            }
+            list.appendChild(row);
+          });
+          section.appendChild(heading);
+          section.appendChild(list);
+          participantsContainer.appendChild(section);
+        } else {
+          participantsContainer.innerHTML = "<p><em>No participants yet</em></p>";
+        }
 
         activitiesList.appendChild(activityCard);
 
@@ -80,8 +180,13 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/unregister?email=${encodeURIComponent(email)}`,
         {
           method: "DELETE",
+          headers: { "X-Teacher-Token": teacherToken },
         }
       );
+
+      if (response.status === 401) {
+        clearTeacherSession();
+      }
 
       const result = await response.json();
 
@@ -124,8 +229,13 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/signup?email=${encodeURIComponent(email)}`,
         {
           method: "POST",
+          headers: { "X-Teacher-Token": teacherToken },
         }
       );
+
+      if (response.status === 401) {
+        clearTeacherSession();
+      }
 
       const result = await response.json();
 
