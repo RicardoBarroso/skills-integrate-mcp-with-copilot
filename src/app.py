@@ -192,11 +192,9 @@ def unregister_from_activity(
     activity_name: str,
     email: str,
     x_teacher_token: str | None = Header(default=None),
-    username: str | None = None,
-    password: str | None = None,
 ):
     """Unregister a student from an activity"""
-    require_teacher(x_teacher_token, username, password)
+    require_teacher(x_teacher_token)
 
     # Validate activity exists
     if activity_name not in activities:
