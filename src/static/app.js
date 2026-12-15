@@ -17,6 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
     teacherToken = token;
     teacherUsername = username;
     teacherStatus.textContent = username;
+    userMenuButton.setAttribute("aria-label", "Teacher logout");
     signupContainer.classList.remove("hidden");
     fetchActivities();
   }
@@ -25,6 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
     teacherToken = null;
     teacherUsername = null;
     teacherStatus.textContent = "Login";
+    userMenuButton.setAttribute("aria-label", "Teacher login");
     signupContainer.classList.add("hidden");
     fetchActivities();
   }
