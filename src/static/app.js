@@ -173,6 +173,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       );
 
+      if (response.status === 401) {
+        clearTeacherSession();
+      }
+
       const result = await response.json();
 
       if (response.ok) {
@@ -217,6 +221,10 @@ document.addEventListener("DOMContentLoaded", () => {
           headers: { "X-Teacher-Token": teacherToken },
         }
       );
+
+      if (response.status === 401) {
+        clearTeacherSession();
+      }
 
       const result = await response.json();
 
